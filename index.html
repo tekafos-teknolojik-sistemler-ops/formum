@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0d2c54">
+  <title>Formum · Yönetim</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230d2c54'/><path d='M10 9h12M10 16h12M10 23h7' stroke='white' stroke-width='3' stroke-linecap='round'/></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="#/" class="brand"><span class="logo"></span>Formum</a>
+    <div class="topbar-right">
+      <span id="who" class="muted small"></span>
+      <button id="logout" class="btn small" hidden>Çıkış</button>
+    </div>
+  </header>
+  <div id="demo-banner" class="demo-banner" hidden>
+    <b>Demo modu:</b> Veriler sadece bu tarayıcıda saklanır. Gerçek kullanım için README’deki Supabase kurulumunu yap.
+  </div>
+  <main id="app" class="wrap"><div class="loading">Yükleniyor…</div></main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>
