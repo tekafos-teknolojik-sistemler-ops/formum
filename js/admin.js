@@ -3,7 +3,7 @@ import { api, DEMO } from './api.js';
 import { TEMPLATES } from './template.js';
 import {
   esc, FIELD_TYPES, isChoice, newId, noteKey, answerText, answerList,
-  renderFields, collectAnswers, wireInputs, fmtDate, fmtDateTime,
+  renderFields, renderSectionCard, collectAnswers, wireInputs, fmtDate, fmtDateTime,
 } from './fields.js';
 
 const app = document.getElementById('app');
@@ -49,6 +49,7 @@ let justCreated = null; // yeni oluşturulan profilin id'si (paylaş kutusunu g�
 const routes = [
   [/^#?\/?$/, viewDashboard],
   [/^#\/new$/, viewNew],
+  [/^#\/import$/, viewImport],
   [/^#\/form\/([\w-]+)$/, viewForm],
   [/^#\/edit\/([\w-]+)$/, viewEdit],
   [/^#\/contact\/([\w-]+)$/, viewContact],
@@ -108,7 +109,8 @@ async function viewDashboard(paint) {
     </a>`).join('');
 
   paint(`
-    <div class="page-head"><h1>Formlarım</h1><a class="btn primary" href="#/new">+ Yeni form</a></div>
+    <div class="page-head"><h1>Formlarım</h1>
+      <div class="actions mt0"><a class="btn" href="#/import">⤓ Dosyadan form yükle</a><a class="btn primary" href="#/new">+ Yeni form</a></div></div>
     ${forms.length ? `<div class="list">${formRows}</div>`
       : `<div class="empty">Henüz form yok.<br><a class="btn primary" href="#/new">İlk formunu oluştur</a></div>`}
     <h2>Son gelen yanıtlar</h2>
@@ -125,6 +127,10 @@ async function viewNew(paint) {
     <h1>Yeni form</h1>
     <p class="muted">Nereden başlamak istersin? Sonra istediğin gibi düzenleyebilirsin.</p>
     <div class="list">
+      <a class="row" href="#/import">
+        <div class="row-main"><div class="row-title">⤓ Hazır formu dosyadan yükle</div><div class="muted small">PDF, Excel, Word ya da CSV yükle; sistem sorulara çevirsin</div></div>
+        <span class="chev">›</span>
+      </a>
       ${TEMPLATES.map((t, i) => `
         <button class="row" data-tpl="${i}">
           <div class="row-main"><div class="row-title">${esc(t.name)}</div><div class="muted small">${esc(t.hint)}</div></div>
@@ -138,6 +144,120 @@ async function viewNew(paint) {
     const f = await api.saveForm(TEMPLATES[+b.dataset.tpl].build());
     toast('Form oluşturuldu', 'ok');
     go(`#/form/${f.id}`);
+  };
+}
+
+// ---------------------------------------------------------------------
+//  Dışarıdan form yükleme (PDF / Excel / Word / CSV / metin)
+// ---------------------------------------------------------------------
+async function viewImport(paint) {
+  const { ACCEPT } = await import('./importer.js');
+  let draft = null;
+
+  paint(`
+    <a class="back" href="#/new">‹ Yeni form</a>
+    <h1>Dosyadan form yükle</h1>
+    <p class="muted">Elindeki hazır formu yükle. Sistem bölümleri, soruları, kutucukları ve “Diğer” seçeneklerini
+      bulup siteye uygun hale getirir. Kaydetmeden önce görürsün, sonra istediğin gibi düzenleyebilirsin.</p>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="${ACCEPT}" hidden>
+      <span class="drop-icon">⤓</span>
+      <b>Dosya seç ya da buraya sürükle</b>
+      <span class="muted small">PDF · Excel (xlsx, xls, ods) · Word (docx) · CSV · TXT</span>
+    </label>
+    <details class="card paste">
+      <summary><b>Ya da metni yapıştır</b> <span class="muted small">(Word, Google Form, e-posta…)</span></summary>
+      <textarea id="paste" rows="8" placeholder="Form Başlığı&#10;&#10;1. Kişisel Bilgiler&#10;Adı Soyadı:&#10;Telefon:&#10;Bölüm: ☐ Biyoloji ☐ Kimya ☐ Diğer&#10;&#10;2. Talep&#10;Kullanım amacı? ☐ Eğitim ☐ Araştırma"></textarea>
+      <div class="right"><button class="btn primary" id="paste-go">Forma çevir</button></div>
+    </details>
+    <div id="import-status"></div>
+    <div id="import-result"></div>
+  `);
+
+  const status = $('#import-status');
+  const result = $('#import-result');
+  const setStatus = (html, kind = '') => (status.innerHTML = html ? `<div class="card ${kind}">${html}</div>` : '');
+
+  const show = (form, source) => {
+    draft = form;
+    const pub = form.sections.filter((s) => !s.internal);
+    const internal = form.sections.filter((s) => s.internal);
+    const q = form.sections.flatMap((s) => s.fields).filter((f) => f.type !== 'info');
+    const nChoice = q.filter((f) => isChoice(f.type)).length;
+    setStatus('');
+    result.innerHTML = `
+      <section class="card import-sum">
+        <div class="ok-text"><b>✓ ${esc(source)}</b> okundu.</div>
+        <div class="stats">
+          <span><b>${form.sections.length}</b> bölüm</span><span><b>${q.length}</b> soru</span><span><b>${nChoice}</b> seçimli soru</span>
+        </div>
+        <label class="field"><span class="lbl">Form başlığı</span><input id="imp-title" value="${esc(form.title)}" maxlength="150"></label>
+        <p class="muted small">Aşağıda formun hocaya nasıl görüneceğini görüyorsun. Eksik ya da yanlış bir şey varsa
+          “Oluştur” dedikten sonra açılan düzenleyicide düzeltebilirsin.</p>
+        <div class="actions"><button class="btn primary" data-act="create">Formu oluştur ve düzenle</button>
+          <button class="btn" data-act="reset">Başka dosya yükle</button></div>
+      </section>
+      <div class="preview-label">Önizleme · hocanın göreceği hali</div>
+      <div class="preview">
+        <header class="pub-head"><h1>${esc(form.title)}</h1>${form.description ? `<p>${esc(form.description)}</p>` : ''}</header>
+        ${pub.map((s, i) => renderSectionCard(s, i + 1)).join('')}
+        ${internal.map((s) => renderSectionCard(s, '•').replace('class="card sec"', 'class="card sec internal-card"')
+          .replace('</h2>', ' <span class="tag">Sadece sen görürsün</span></h2>')).join('')}
+      </div>`;
+    wireInputs(result);
+    result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const run = async (label, fn) => {
+    result.innerHTML = '';
+    setStatus(`<span class="spinner"></span> ${esc(label)} okunuyor…`);
+    try {
+      show(await fn(), label);
+    } catch (e) {
+      console.error(e);
+      draft = null;
+      setStatus(`<b>Okunamadı:</b> ${esc(e.message)}`, 'error');
+    }
+  };
+
+  const handleFile = (file) => {
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) return setStatus('<b>Dosya çok büyük.</b> En fazla 25 MB yükleyebilirsin.', 'error');
+    run(file.name, async () => (await import('./importer.js')).importFile(file));
+  };
+
+  const drop = $('#drop');
+  $('#file').onchange = (e) => { handleFile(e.target.files[0]); e.target.value = ''; };
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); handleFile(e.dataTransfer.files[0]); };
+  $('#paste-go').onclick = () => {
+    const text = $('#paste').value.trim();
+    if (!text) return toast('Önce metni yapıştır', 'err');
+    run('Yapıştırılan metin', async () => (await import('./importer.js')).importText(text));
+  };
+
+  app.onclick = async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'reset') {
+      draft = null;
+      result.innerHTML = '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (b.dataset.act === 'create' && draft) {
+      draft.title = $('#imp-title').value.trim() || draft.title;
+      b.disabled = true;
+      try {
+        const f = await api.saveForm(draft);
+        toast('Form oluşturuldu. Kontrol edip kaydet.', 'ok');
+        go(`#/edit/${f.id}`);
+      } catch (err) {
+        b.disabled = false;
+        toast('Kaydedilemedi: ' + err.message, 'err');
+      }
+    }
   };
 }
 
