@@ -58,6 +58,7 @@ Admin paneli adresini telefonun ana ekranına ekleyebilirsin (Safari/Chrome → 
 | Ne yapmak istiyorsun | Nerede |
 |---|---|
 | Formu değiştirmek (soru ekle/sil, seçenek değiştir) | Form → **Formu düzenle** |
+| Elindeki hazır formu (PDF, Excel, Word, CSV) sisteme almak | Ana sayfa → **Dosyadan form yükle** (ya da metni yapıştır) |
 | Hocaya form göndermek | Form → hocanın adını yaz → **Profil oluştur** → **WhatsApp ile gönder** |
 | Hocanın gönderdiği formları görmek | Form → hocanın adına tıkla |
 | İç not / durum (Yeni, Teklifte, Demo, Takipte) girmek | Gelen formun en altındaki **İç kullanım / takip** bölümü |
@@ -72,6 +73,8 @@ Düzenleyicideki seçenekler:
 - Formu sonradan değiştirmek, daha önce gelen yanıtları bozmaz. Her yanıt gönderildiği andaki haliyle saklanır.
 
 ## Bilinmesi gerekenler
+
+- **Dosyadan form yükleme** tamamen tarayıcıda çalışır, dosya hiçbir sunucuya gönderilmez. Sistem bölümleri, soruları, kutucukları ve “Diğer” seçeneklerini tahmin eder; oluşturduktan sonra düzenleyicide kontrol et. Taranmış (fotoğraf) PDF’ler okunamaz, onların Word/Excel halini yükle ya da metnini yapıştır.
 
 - **Supabase ücretsiz planı**, projede **1 hafta hiç işlem olmazsa** projeyi uykuya alır. Panelden tek tıkla tekrar açılır, veriler silinmez. Düzenli kullanımda sorun olmaz.
 - Panel ilk açıldığında Mikroskop formu otomatik eklenir. Silinirse geri gelmez; **+ Yeni form → Mikroskop İhtiyaç & Konfigürasyon Formu** ile yeniden eklenebilir.
@@ -88,5 +91,6 @@ js/admin.js         Panel ekranları ve form düzenleyici
 js/form.js          Hoca sayfası
 js/fields.js        Ortak alan çizimi / okuma
 js/template.js      Hazır form (Mikroskop formu)
+js/importer.js      Dosyadan form yükleme (PDF / Excel / Word / CSV / metin)
 supabase/schema.sql Veritabanı kurulumu
 ```
